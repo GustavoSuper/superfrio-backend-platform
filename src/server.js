@@ -1,3 +1,8 @@
+// O driver antigo do MongoDB (via mongoose 5) gera o aviso DEP0170 com a URI
+// completa do banco, incluindo usuário e senha, e isso vai para os logs.
+// Desliga os avisos de depreciação até o mongoose ser atualizado.
+process.noDeprecation = true;
+
 const express = require('express');
 const mongoose = require('mongoose');
 const routes = require('./routes');
