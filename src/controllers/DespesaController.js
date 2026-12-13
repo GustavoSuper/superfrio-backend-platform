@@ -46,6 +46,23 @@ function resolveApprovedAtByStatusTransition(previousStatus, nextStatus, current
   return undefined;
 }
 
+// Mesma lógica da aprovação, para a recusa (status 3)
+function resolveRejectedAtByStatusTransition(previousStatus, nextStatus) {
+  if (typeof nextStatus === "undefined") {
+    return undefined;
+  }
+
+  if (previousStatus !== "3" && nextStatus === "3") {
+    return new Date();
+  }
+
+  if (previousStatus === "3" && nextStatus !== "3") {
+    return null;
+  }
+
+  return undefined;
+}
+
 async function deleteDespesaPdf(pdflink) {
   if (!pdflink || !process.env.S3_BUCKET) {
     return false;
@@ -265,6 +282,11 @@ module.exports = {
 
         if (typeof resolvedApprovedAt !== "undefined") {
           updateBody.approvedAt = resolvedApprovedAt;
+        }
+
+        const resolvedRejectedAt = resolveRejectedAtByStatusTransition(previousStatus, nextStatus);
+        if (typeof resolvedRejectedAt !== "undefined") {
+          updateBody.rejectedAt = resolvedRejectedAt;
         }
 
         if (typeof updateBody.paid !== "undefined") {

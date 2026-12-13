@@ -45,6 +45,11 @@ const DespesaSchema = new Schema({
         type: Date,
         required: false
     },
+    // Data em que o gestor recusou o relatório (status 3)
+    rejectedAt: {
+        type: Date,
+        required: false
+    },
     paid: {
         type: Boolean,
         required: false,

@@ -151,6 +151,24 @@ module.exports = {
             updateBody.nome = String(updateBody.nome).trim().toUpperCase();
         }
 
+        // O login aceita e-mail ou telefone: não deixa dois usuários com o mesmo valor
+        if (typeof updateBody.email === "string") {
+            updateBody.email = updateBody.email.trim();
+            if (!updateBody.email)
+                return res.status(400).send({ error: "Informe o e-mail." });
+        }
+        if (typeof updateBody.telefone === "string") {
+            updateBody.telefone = updateBody.telefone.trim();
+        }
+        const conflitos = [];
+        if (updateBody.email) conflitos.push({ email: updateBody.email }, { telefone: updateBody.email });
+        if (updateBody.telefone) conflitos.push({ email: updateBody.telefone }, { telefone: updateBody.telefone });
+        if (conflitos.length) {
+            const outro = await Usuario.findOne({ _id: { $ne: req.params.id }, $or: conflitos }, { _id: 1 });
+            if (outro)
+                return res.status(409).send({ error: "Este e-mail ou telefone já está em uso por outro usuário." });
+        }
+
         const returnUpdate = await Usuario.updateOne({ _id: req.params.id }, updateBody);
 
         const user = await Usuario.findOne({ _id: req.params.id });
