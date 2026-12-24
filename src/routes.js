@@ -31,6 +31,7 @@ const PDFGeneratorPit = require('./controllers/PDFGeneratorPit.js');
 const PDFGeneratorRack = require('./controllers/PDFGeneratorRack.js');
 const PDFGeneratorDespesa = require('./controllers/PDFGeneratorDespesa.js');
 const GruposController = require('./controllers/GruposController.js');
+const UploadController = require('./controllers/UploadController.js');
 
 const routes = express.Router();
 
@@ -45,6 +46,8 @@ routes.post('/generatePDFDespesa/:id', PDFGeneratorDespesa.create);
 routes.post('/generatePDFDespesaFotos/selected', PDFGeneratorDespesa.createSelectedPhotos);
 
 routes.get('/alive', CatalogoController.alive);
+
+routes.post('/upload/assinar', UploadController.assinar);
 
 routes.post('/checklistcomp', ChecklistCompController.store);
 routes.get('/checklistcomp', ChecklistCompController.index);
