@@ -5,10 +5,14 @@ const hbs = require('nodemailer-express-handlebars');
 var CryptoJS = require("crypto-js");
 //var AWS = require('aws-sdk');
 
+// Campos que nunca saem na lista de usuários nem na resposta de login/cadastro.
+const CAMPOS_FORA_DA_LISTA = "-dados_bancarios -pushToken";
+
 module.exports = {
 
     async index(req, res) {
-        const returnGet = await Usuario.find();
+        // A lista não leva dados bancários nem token de push: quem precisa deles busca o usuário por id.
+        const returnGet = await Usuario.find().select(CAMPOS_FORA_DA_LISTA);
         return res.json(returnGet)
     },
 
@@ -25,7 +29,7 @@ module.exports = {
 
         const { email, senha } = req.body;
         // const user = await Usuario.findOne({ email: email, access_app: true });
-        const user = await Usuario.findOne({ $or:[ {email: email}, {telefone: email} ], access_app: true });
+        const user = await Usuario.findOne({ $or:[ {email: email}, {telefone: email} ], access_app: true }).select("+pwd " + CAMPOS_FORA_DA_LISTA);
 
         if (!user)
             return res.status(400).send({ error: "Usuário/Senha inválida" });
@@ -48,7 +52,7 @@ module.exports = {
         const hashPwd = CryptoJS.AES.decrypt(senha, skey).toString(CryptoJS.enc.Utf8);
 
         // const user = await Usuario.findOne({ email: hashEmail, access_web: true });
-        const user = await Usuario.findOne({ $or:[ {email: hashEmail}, {telefone: hashEmail} ], access_web: true });
+        const user = await Usuario.findOne({ $or:[ {email: hashEmail}, {telefone: hashEmail} ], access_web: true }).select("+pwd " + CAMPOS_FORA_DA_LISTA);
 
         if (!user)
             return res.status(200).send({ error: "Usuário/Senha inválida" });
@@ -141,12 +145,17 @@ module.exports = {
     },
 
     async showbyPhone(req, res) {
-        const returnShow = await Usuario.findOne({ telefone: req.params.telefone });
+        // Só informa se existe: o documento do usuário não pode sair por aqui.
+        const returnShow = await Usuario.countDocuments({ telefone: req.params.telefone });
         return res.json(returnShow)
     },
 
     async update(req, res) {
         const updateBody = { ...req.body };
+        // Senha só muda quando vem preenchida: vazio ou ausente mantém a atual.
+        if (typeof updateBody.pwd !== "string" || updateBody.pwd.trim() === "") {
+            delete updateBody.pwd;
+        }
         if (typeof updateBody.nome !== "undefined" && updateBody.nome !== null) {
             updateBody.nome = String(updateBody.nome).trim().toUpperCase();
         }
@@ -222,7 +231,7 @@ module.exports = {
             dados_bancarios
         });
 
-        const user = await Usuario.findOne({ email });
+        const user = await Usuario.findOne({ email }).select(CAMPOS_FORA_DA_LISTA);
 
         // var params = {
         //     Message: "EloyAqui: Seu código de acesso é 058765",

@@ -10,7 +10,9 @@ const UsuarioSchema = new Schema({
     },
     pwd: {
         type: String,
-        required: true
+        required: true,
+        // Nunca sai nas consultas por padrão. O login pede com .select('+pwd').
+        select: false
     },
     validado: {
         type: Boolean,
