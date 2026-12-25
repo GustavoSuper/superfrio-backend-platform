@@ -254,6 +254,7 @@ routes.get('/usuarios/telefone/:telefone', UsuarioController.showbyPhone);
 routes.post('/authenticate', UsuarioController.authenticate);
 routes.post('/admauthenticate/', UsuarioController.authenticateadmin);
 routes.get('/auth/verificar', UsuarioController.verificarToken);
+routes.post('/auth/redefinir-senha', UsuarioController.redefinirSenha);
 routes.post('/forgotpwd', UsuarioController.forgotpwd);
 routes.post('/validacadastro', UsuarioController.validacadastro);
 routes.put('/usuarios/:id', UsuarioController.update);

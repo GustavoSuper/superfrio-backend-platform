@@ -1,6 +1,7 @@
 const Usuario = require('../model/Usuario');
 const Despesa = require('../model/Despesa');
-const { respostaDeLogin, lerToken } = require('../auth/token');
+const { respostaDeLogin, lerToken, emitirTokenRedefinicao, conferirTokenRedefinicao } = require('../auth/token');
+const { negarSeExigir } = require('../auth/middleware');
 const nodemailer = require('nodemailer');
 const hbs = require('nodemailer-express-handlebars');
 var CryptoJS = require("crypto-js");
@@ -9,15 +10,47 @@ var CryptoJS = require("crypto-js");
 // Campos que nunca saem na lista de usuários nem na resposta de login/cadastro.
 const CAMPOS_FORA_DA_LISTA = "-dados_bancarios -pushToken";
 
+// Campos de perfil e permissão: só um admin muda (o próprio usuário não pode se dar acesso).
+const CAMPOS_SO_ADMIN = ["admin", "access_web", "access_app", "access_comp", "access_pit", "access_rack", "access_despesa",
+    "web_appr", "desp_appr", "receive_final_despesa", "validado", "area", "idarea", "centro_custo"];
+
+const ID_VALIDO = /^[0-9a-fA-F]{24}$/;
+
+// Quem está chamando (pelo token). Busca no banco para saber se ainda é admin hoje.
+async function quemChama(req) {
+    if (!req.usuarioToken || !ID_VALIDO.test(String(req.usuarioToken.sub))) return null;
+    return Usuario.findById(req.usuarioToken.sub).select("_id admin").lean();
+}
+
+function ehOProprio(req, id) {
+    return !!req.usuarioToken && String(req.usuarioToken.sub) === String(id);
+}
+
+// Regras de permissão. Sem token, quem decide é o middleware (registrar ou exigir).
+// Devolvem true quando a resposta já foi enviada (bloqueado no modo exigir).
+async function exigirAdmin(req, res) {
+    if (!req.usuarioToken) return false;
+    const ator = await quemChama(req);
+    if (ator && ator.admin) return false;
+    return negarSeExigir(req, res, "sem_permissao");
+}
+
+async function exigirAdminOuOProprio(req, res, id) {
+    if (!req.usuarioToken || ehOProprio(req, id)) return false;
+    return exigirAdmin(req, res);
+}
+
 module.exports = {
 
     async index(req, res) {
+        if (await exigirAdmin(req, res)) return;
         // A lista não leva dados bancários nem token de push: quem precisa deles busca o usuário por id.
         const returnGet = await Usuario.find().select(CAMPOS_FORA_DA_LISTA);
         return res.json(returnGet)
     },
 
     async show(req, res) {
+        if (await exigirAdminOuOProprio(req, res, req.params.id)) return;
         if (req.params.id.match(/^[0-9a-fA-F]{24}$/)) {
             const returnShow = await Usuario.find({ _id: req.params.id });
             return res.json(returnShow)
@@ -95,10 +128,17 @@ module.exports = {
     async forgotpwd(req, res) {
 
         const { email } = req.body;
-        const user = await Usuario.findOne({ email });
+        const user = await Usuario.findOne({ email }).select("+pwd");
 
         if (!user)
             return res.status(200).send({ error: "Usuário não encontrado" });
+
+        // Link com token assinado, válido por 1 hora e de uso único (deixa de valer quando a senha muda).
+        const tokenRedefinicao = emitirTokenRedefinicao(user);
+        if (!tokenRedefinicao) {
+            console.log("forgotpwd: JWT_SECRET ausente, e-mail de redefinição não enviado");
+            return res.status(200).send({ error: "Não foi possível gerar o link agora. Tente mais tarde." });
+        }
 
         let transporter = nodemailer.createTransport({
             host: process.env.EMAIL_SMTP,
@@ -121,9 +161,6 @@ module.exports = {
 
         transporter.use('compile', hbs(options));
 
-        const userid = user._id;
-        const useridp1 = userid.toString().substring(0, 1);
-        const useridp2 = userid.toString().substring(5, 6);
 
         try {
             await transporter.sendMail({
@@ -134,7 +171,7 @@ module.exports = {
                 template: 'forgotpwd',
                 context: {
                     nome: user.nome,
-                    action_url: 'https://superfrio.netlify.app/redefinirsenha/' + userid + '/' + useridp1 + useridp2,
+                    action_url: 'https://superfrio.netlify.app/redefinirsenha/' + tokenRedefinicao,
                     support_email: 'mailto:app@superfriosr.com.br'
                 }
             });
@@ -143,6 +180,24 @@ module.exports = {
          }
 
         return res.status(200).send({ success: "Email enviado" });
+    },
+
+    // Troca a senha a partir do link do e-mail (POST /auth/redefinir-senha { token, pwd }).
+    async redefinirSenha(req, res) {
+        const { token, pwd } = req.body || {};
+        if (typeof pwd !== "string" || pwd.trim().length < 4 || pwd.length > 100)
+            return res.status(400).send({ error: "Informe uma senha com pelo menos 4 caracteres." });
+
+        const id = await conferirTokenRedefinicao(token, async (sub) => {
+            if (!ID_VALIDO.test(String(sub))) return null;
+            const u = await Usuario.findById(sub).select("+pwd").lean();
+            return u ? u.pwd : null;
+        });
+        if (!id)
+            return res.status(400).send({ error: "Link inválido ou expirado. Peça um novo em \"Esqueci minha senha\"." });
+
+        await Usuario.updateOne({ _id: id }, { pwd });
+        return res.status(200).send({ success: "Senha alterada" });
     },
 
     async showbyEmail(req, res) {
@@ -157,7 +212,16 @@ module.exports = {
     },
 
     async update(req, res) {
+        if (await exigirAdminOuOProprio(req, res, req.params.id)) return;
         const updateBody = { ...req.body };
+        // Quem não é admin não muda perfil nem permissões (nem os próprios).
+        if (req.usuarioToken && CAMPOS_SO_ADMIN.some((c) => c in updateBody)) {
+            const ator = await quemChama(req);
+            if (!(ator && ator.admin)) {
+                const bloqueado = await negarSeExigir(req, res, "campo_restrito");
+                if (bloqueado) return;
+            }
+        }
         // Senha só muda quando vem preenchida: vazio ou ausente mantém a atual.
         if (typeof updateBody.pwd !== "string" || updateBody.pwd.trim() === "") {
             delete updateBody.pwd;
@@ -198,11 +262,13 @@ module.exports = {
     },
 
     async delete(req, res) {
+        if (await exigirAdmin(req, res)) return;
         const returnDel = await Usuario.deleteOne({ _id: req.params.id });
         return res.json(returnDel)
     },
 
     async store(req, res) {
+        if (await exigirAdmin(req, res)) return;
         const { nome, email, pwd, validado, telefone, centro_custo, admin, access_comp, access_pit, access_web, access_rack, access_despesa, web_appr, desp_appr, access_app, area, idarea, receive_final_despesa, dados_bancarios } = req.body;
 
         const nomeUpper = typeof nome === "undefined" || nome === null ? nome : String(nome).trim().toUpperCase();

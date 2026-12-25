@@ -6,6 +6,7 @@ process.noDeprecation = true;
 const express = require('express');
 const mongoose = require('mongoose');
 const routes = require('./routes');
+const { controleDeAcesso } = require('./auth/middleware');
 const cors = require('cors');
 const http = require('http');
 // const cron = require('node-cron');
@@ -26,6 +27,8 @@ mongoose.connect(process.env.DATABASE_URI, {
 
 app.use(cors());
 app.use(express.json());
+// Identifica quem chama pelo token e aplica AUTH_MODO (registrar ou exigir). Ver src/auth/middleware.js.
+app.use(controleDeAcesso);
 app.use(routes);
 
 const porta = process.env.PORT || 8080;
