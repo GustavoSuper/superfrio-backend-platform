@@ -1,3 +1,4 @@
+const PAINEL_URL = require('../config/painel');
 const ChecklistComp = require("../model/ChecklistComp");
 const ChecklistCompItem = require("../model/ChecklistCompItem");
 const ChecklistCompItemExit = require("../model/ChecklistCompItemExit");
@@ -293,7 +294,7 @@ module.exports = {
                 cidade: checklist.idcliente.cidade,
                 os: checklist.nos,
                 action_url:
-                  "https://superfrio.netlify.app/checklistcomp/" + req.params.id,
+                  PAINEL_URL + "/checklistcomp/" + req.params.id,
                 support_email: "mailto:app@superfriosr.com.br",
               },
             });

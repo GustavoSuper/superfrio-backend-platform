@@ -1,3 +1,4 @@
+const PAINEL_URL = require('../config/painel');
 const ChecklistPit = require('../model/ChecklistPit');
 const ChecklistPitItem = require('../model/ChecklistPitItem');
 const ChecklistItemDefault = require('../model/ChecklistItemDefault');
@@ -153,7 +154,7 @@ module.exports = {
                             context: {
                                 cliente: checklist.rsocial,
                                 os: checklist.controlid,
-                                action_url: 'https://superfrio.netlify.app/checklistpit/' + req.params.id,
+                                action_url: PAINEL_URL + '/checklistpit/' + req.params.id,
                                 support_email: 'mailto:app@superfriosr.com.br'
                             }
                         });

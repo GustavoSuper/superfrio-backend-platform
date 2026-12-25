@@ -1,3 +1,4 @@
+const PAINEL_URL = require('../config/painel');
 const ChecklistRack = require('../model/ChecklistRack');
 const ChecklistRackItem = require('../model/ChecklistRackItem');
 const ChecklistItemDefault = require('../model/ChecklistItemDefault');
@@ -155,7 +156,7 @@ module.exports = {
                                 cliente: checklist.idcliente.nome,
                                 cidade: checklist.idcliente.cidade,
                                 os: checklist.nos,
-                                action_url: 'https://superfrio.netlify.app/checklistrack/' + req.params.id,
+                                action_url: PAINEL_URL + '/checklistrack/' + req.params.id,
                                 support_email: 'mailto:app@superfriosr.com.br'
                             }
                         });

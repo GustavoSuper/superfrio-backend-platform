@@ -1,3 +1,4 @@
+const PAINEL_URL = require('../config/painel');
 const Usuario = require('../model/Usuario');
 const Despesa = require('../model/Despesa');
 const { respostaDeLogin, lerToken, emitirTokenRedefinicao, conferirTokenRedefinicao } = require('../auth/token');
@@ -171,7 +172,7 @@ module.exports = {
                 template: 'forgotpwd',
                 context: {
                     nome: user.nome,
-                    action_url: 'https://superfrio.netlify.app/redefinirsenha/' + tokenRedefinicao,
+                    action_url: PAINEL_URL + '/redefinirsenha/' + tokenRedefinicao,
                     support_email: 'mailto:app@superfriosr.com.br'
                 }
             });
@@ -366,8 +367,8 @@ module.exports = {
                 template: 'index',
                 context: {
                     nome: nomeUpper,
-                    //action_url: 'https://superfrio.netlify.app/validausuario/' + user._id,
-                    action_url: 'https://superfrio.netlify.app',
+                    //action_url: PAINEL_URL + '/validausuario/' + user._id,
+                    action_url: PAINEL_URL,
                     support_email: 'mailto:app@superfriosr.com.br'
                 }
             });
