@@ -1,5 +1,6 @@
 const Usuario = require('../model/Usuario');
 const Despesa = require('../model/Despesa');
+const { respostaDeLogin, lerToken } = require('../auth/token');
 const nodemailer = require('nodemailer');
 const hbs = require('nodemailer-express-handlebars');
 var CryptoJS = require("crypto-js");
@@ -37,8 +38,7 @@ module.exports = {
         if (senha != user.pwd)
             return res.status(400).send({ error: "Usuário/Senha inválida" });
 
-        user.pwd = undefined;
-        return res.json(user)
+        return res.json(respostaDeLogin(user))
 
     },
 
@@ -60,9 +60,15 @@ module.exports = {
         if (hashPwd != user.pwd)
             return res.status(200).send({ error: "Usuário/Senha inválida" });
 
-        user.pwd = undefined;
+        return res.json(respostaDeLogin(user))
+    },
 
-        return res.json(user)
+    // Confere o token enviado em "Authorization: Bearer ...". Não exige nada de ninguém: só informa.
+    async verificarToken(req, res) {
+        const dados = lerToken(req);
+        if (!dados)
+            return res.status(401).json({ valido: false });
+        return res.json({ valido: true, id: dados.sub, expira_em: dados.exp });
     },
 
     async validacadastro(req, res) {
